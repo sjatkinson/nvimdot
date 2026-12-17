@@ -88,6 +88,21 @@ if not vim.loop.fs_stat(lazypath) then
         "--branch=stable",
         lazypath,
     })
+    if vim.v.shell_error ~= 0 then
+        error("Failed to clone lazy.nvim; check network access and restart Neovim")
+    end
+    -- Bootstrap the locked version too: cloning stable otherwise rewrites
+    -- lazy-lock.json on a new machine and makes rig's dotfiles checkout dirty.
+    local lockpath = vim.fn.stdpath("config") .. "/lazy-lock.json"
+    if vim.fn.filereadable(lockpath) == 1 then
+        local lock = vim.json.decode(table.concat(vim.fn.readfile(lockpath), "\n"))
+        if lock["lazy.nvim"] then
+            vim.fn.system({ "git", "-C", lazypath, "checkout", "--detach", lock["lazy.nvim"].commit })
+            if vim.v.shell_error ~= 0 then
+                error("Failed to check out the locked lazy.nvim version")
+            end
+        end
+    end
 end
 vim.opt.rtp:prepend(lazypath)
 
